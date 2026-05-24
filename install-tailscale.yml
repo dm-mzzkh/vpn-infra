@@ -1,0 +1,26 @@
+---
+- name: Install Tailscale
+  hosts: vpn
+  become: true
+
+
+  tasks:
+
+    - name: Install Tailscale
+      shell: curl -fsSL https://tailscale.com/install.sh | sh
+      args:
+        creates: /usr/bin/tailscale
+
+    - name: Enable tailscaled
+      systemd:
+        name: tailscaled
+        enabled: yes
+        state: started
+
+    - name: Connect to tailnet
+      shell: |
+        tailscale up \
+          --auth-key={{ tailscale_authkey }} \
+          --hostname={{ inventory_hostname }} \
+          --ssh \
+          --advertise-tags=tag:vpn

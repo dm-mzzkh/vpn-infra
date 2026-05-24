@@ -1,0 +1,42 @@
+---
+- name: Deploy wg-easy (Amnezia) with Tailscale UI
+  hosts: vpn
+  become: true
+
+  vars:
+    app_dir: /opt/amnezia-wg
+    wg_port: 47343
+    web_port: 51821
+
+  tasks:
+
+
+    - name: Get public IP
+      uri:
+        url: https://api.ipify.org?format=json
+        return_content: yes
+      register: public_ip
+
+    - name: Set public IP fact
+      set_fact:
+        ip_host: "{{ (public_ip.content | from_json).ip }}"
+
+    - name: Create app dir
+      file:
+        path: "{{ app_dir }}"
+        state: directory
+
+    - name: Render docker-compose
+      template:
+        src: amnezia-wg/docker-compose.yml.j2
+        dest: "{{ app_dir }}/docker-compose.yml"
+
+    - name: Render .env
+      template:
+        src: amnezia-wg/env.j2
+        dest: "{{ app_dir }}/.env"
+
+    - name: Start stack
+      shell: |
+        cd {{ app_dir }}
+        docker compose up -d
