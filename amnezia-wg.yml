@@ -1,5 +1,5 @@
 ---
-- name: Deploy wg-easy (Amnezia) with Tailscale UI
+- name: Deploy wg-easy (Amnezia)
   hosts: vpn
   become: true
 
@@ -9,7 +9,6 @@
     web_port: 51821
 
   tasks:
-
 
     - name: Get public IP
       uri:
@@ -36,7 +35,41 @@
         src: amnezia-wg/env.j2
         dest: "{{ app_dir }}/.env"
 
-    - name: Start stack
-      shell: |
-        cd {{ app_dir }}
-        docker compose up -d
+    - name: Deploy stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_dir }}"
+        state: present
+        pull: always
+
+
+    # =========================
+    # VERIFY BLOCK
+    # =========================
+
+    - name: Verify container
+
+      block:
+
+        - name: Check container info
+          community.docker.docker_container_info:
+            name: amnezia-wg-easy
+          register: container
+
+        - name: Fail if container missing
+          fail:
+            msg: "Container not running"
+          when: not container.exists
+
+        - name: Check health
+          shell: docker inspect amnezia-wg-easy --format '{{ "{{.State.Health.Status}}" }}'
+          register: health
+
+        - name: Fail if unhealthy
+          fail:
+            msg: "Container unhealthy: {{ health.stdout }}"
+          when: health.stdout != "healthy"
+
+        - name: Check UI
+          uri:
+            url: "http://127.0.0.1:{{ web_port }}"
+            status_code: 200
